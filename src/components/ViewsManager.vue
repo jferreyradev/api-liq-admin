@@ -257,41 +257,99 @@
               </span>
             </div>
 
-            <!-- Parameter Controls -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 text-xs">
-              <div>
-                <label class="block text-slate-400 mb-1 font-medium">Límite (limit):</label>
-                <input 
-                  v-model.number="queryParams.limit" 
-                  type="number" 
-                  class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
-                />
+            <!-- Parameter Controls (Dinámicos según la vista) -->
+            <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 text-xs space-y-3">
+              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                <!-- Paginación Estándar -->
+                <div>
+                  <label class="block text-slate-400 mb-1 font-medium font-mono text-[11px]">limit:</label>
+                  <input 
+                    v-model.number="queryParams.limit" 
+                    type="number" 
+                    class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
+                  />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1 font-medium font-mono text-[11px]">offset:</label>
+                  <input 
+                    v-model.number="queryParams.offset" 
+                    type="number" 
+                    class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
+                  />
+                </div>
+
+                <!-- Binds específicos de la Vista (whereFields) -->
+                <div 
+                  v-for="param in dynamicParamsList" 
+                  :key="param"
+                >
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-indigo-300 font-mono font-medium truncate text-[11px]" :title="`Parámetro :${param}`">
+                      {{ param }}:
+                    </label>
+                    <span class="text-[9px] text-emerald-400 bg-emerald-950/60 px-1 rounded border border-emerald-900/60 font-mono">
+                      bind
+                    </span>
+                  </div>
+                  <input 
+                    v-model="queryParams[param]" 
+                    type="text" 
+                    :placeholder="getPlaceholderForParam(param)"
+                    class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
+                  />
+                </div>
+
+                <!-- Filtros adicionales por columna seleccionada -->
+                <div 
+                  v-for="(val, customKey) in customFilters" 
+                  :key="customKey"
+                >
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-amber-300 font-mono font-medium truncate text-[11px]" :title="`Filtro en columna ${customKey}`">
+                      {{ customKey }}:
+                    </label>
+                    <button 
+                      @click="removeCustomFilter(customKey)"
+                      class="text-slate-500 hover:text-rose-400 text-[10px]"
+                      title="Quitar filtro"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <input 
+                    v-model="customFilters[customKey]" 
+                    type="text" 
+                    :placeholder="`Filtrar ${customKey}`"
+                    class="w-full bg-slate-900 border border-amber-900/50 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-amber-500" 
+                  />
+                </div>
               </div>
-              <div>
-                <label class="block text-slate-400 mb-1 font-medium">Desplazamiento (offset):</label>
-                <input 
-                  v-model.number="queryParams.offset" 
-                  type="number" 
-                  class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
-                />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1 font-medium">Periodo (01/MM/YYYY):</label>
-                <input 
-                  v-model="queryParams.Periodo" 
-                  type="text" 
-                  placeholder="09/2026"
-                  class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
-                />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1 font-medium">Repartición (IdRep):</label>
-                <input 
-                  v-model="queryParams.IdRep" 
-                  type="text" 
-                  placeholder="Opcional"
-                  class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500" 
-                />
+
+              <!-- Selector para añadir filtros de columnas disponibles -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/60 text-[11px]">
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-500">
+                    {{ dynamicParamsList.length ? `${dynamicParamsList.length} parámetros bind detectados.` : 'Esta vista no requiere binds obligatorios.' }}
+                  </span>
+                  <select 
+                    v-if="availableFilterColumns.length"
+                    @change="addFilterFromSelect($event)"
+                    class="bg-slate-900 border border-slate-700 text-slate-300 rounded px-2 py-0.5 text-[11px] focus:outline-none focus:border-indigo-500 cursor-pointer"
+                  >
+                    <option value="" disabled selected>+ Filtrar por otra columna...</option>
+                    <option v-for="col in availableFilterColumns" :key="col" :value="col">
+                      {{ col }}
+                    </option>
+                  </select>
+                </div>
+
+                <button 
+                  v-if="hasActiveFilters"
+                  @click="resetFilters" 
+                  class="text-slate-400 hover:text-slate-200 transition underline text-[11px]"
+                >
+                  Limpiar filtros
+                </button>
               </div>
             </div>
 
@@ -623,10 +681,10 @@ const copiedEndpointItem = ref(null);
 
 const queryParams = ref({
   limit: 25,
-  offset: 0,
-  Periodo: '',
-  IdRep: ''
+  offset: 0
 });
+
+const customFilters = ref({});
 
 const tableRows = ref([]);
 
@@ -658,6 +716,39 @@ const whereParamList = computed(() => {
   return Object.keys(selectedViewMeta.value.sql.whereFields);
 });
 
+const dynamicParamsList = computed(() => {
+  return whereParamList.value;
+});
+
+const availableFilterColumns = computed(() => {
+  const alreadyUsed = new Set([
+    ...dynamicParamsList.value,
+    ...Object.keys(customFilters.value)
+  ]);
+  return viewFieldsList.value.filter(col => !alreadyUsed.has(col));
+});
+
+const allActiveQueryParams = computed(() => {
+  const params = {};
+  for (const [key, val] of Object.entries(queryParams.value)) {
+    if (val !== undefined && val !== null && val !== '') {
+      params[key] = val;
+    }
+  }
+  for (const [key, val] of Object.entries(customFilters.value)) {
+    if (val !== undefined && val !== null && val !== '') {
+      params[key] = val;
+    }
+  }
+  return params;
+});
+
+const hasActiveFilters = computed(() => {
+  const hasCustom = Object.keys(customFilters.value).length > 0;
+  const hasBinds = dynamicParamsList.value.some(p => queryParams.value[p]);
+  return hasCustom || hasBinds;
+});
+
 const filteredViews = computed(() => {
   if (!searchQuery.value) return store.viewsList;
   const q = searchQuery.value.toLowerCase();
@@ -687,10 +778,8 @@ const currentFullViewUrl = computed(() => {
   if (!selectedView.value) return '';
   const base = store.apiUrl ? store.apiUrl.replace(/\/+$/, '') : '';
   const query = new URLSearchParams();
-  for (const [key, val] of Object.entries(queryParams.value)) {
-    if (val !== undefined && val !== null && val !== '') {
-      query.append(key, val);
-    }
+  for (const [key, val] of Object.entries(allActiveQueryParams.value)) {
+    query.append(key, val);
   }
   const qStr = query.toString();
   return `${base}/api/view/${selectedView.value}${qStr ? '?' + qStr : ''}`;
@@ -724,6 +813,45 @@ function selectView(name) {
   hasCopiedSql.value = false;
   hasCopiedJson.value = false;
   hasCopiedEndpoint.value = false;
+  customFilters.value = {};
+
+  const newParams = { limit: 25, offset: 0 };
+  const meta = store.viewsMap[name];
+  if (meta?.sql?.whereFields) {
+    Object.keys(meta.sql.whereFields).forEach(p => {
+      newParams[p] = '';
+    });
+  }
+  queryParams.value = newParams;
+}
+
+function addFilterFromSelect(event) {
+  const col = event.target.value;
+  if (col) {
+    customFilters.value[col] = '';
+    event.target.value = '';
+  }
+}
+
+function removeCustomFilter(key) {
+  delete customFilters.value[key];
+}
+
+function resetFilters() {
+  const currentLimit = queryParams.value.limit || 25;
+  queryParams.value = { limit: currentLimit, offset: 0 };
+  dynamicParamsList.value.forEach(p => {
+    queryParams.value[p] = '';
+  });
+  customFilters.value = {};
+}
+
+function getPlaceholderForParam(param) {
+  const lower = String(param).toLowerCase();
+  if (lower.includes('periodo') || lower === 'per' || lower === 'vper') return '01/10/2026';
+  if (lower.includes('dni') || lower.includes('documento') || lower.includes('cuit') || lower.includes('cuil')) return '20123456789';
+  if (lower.startsWith('id') || lower.endsWith('id') || lower === 'orden' || lower === 'codigo') return 'Ej: 1';
+  return `Valor para :${param}`;
 }
 
 async function copyEndpointUrl(url) {
@@ -785,7 +913,7 @@ async function executeViewQuery() {
   tableRows.value = [];
 
   try {
-    const res = await api.getViewData(selectedView.value, queryParams.value);
+    const res = await api.getViewData(selectedView.value, allActiveQueryParams.value);
     const rows = Array.isArray(res) ? res : (res.rows || res.data || []);
     tableRows.value = rows;
   } catch (err) {
