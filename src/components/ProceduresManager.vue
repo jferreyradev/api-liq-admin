@@ -110,7 +110,7 @@
               <h2 class="text-lg font-bold text-slate-100 font-mono mt-0.5">{{ selectedItem }}</h2>
             </div>
             <button 
-              @click="executeCall" 
+              @click="promptExecutionConfirm" 
               :disabled="isExecuting"
               class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-semibold transition shadow-sm"
             >
@@ -191,6 +191,97 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal de Confirmación de Ejecución en Oracle -->
+    <div 
+      v-if="showConfirmModal" 
+      class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+      @click.self="cancelExecution"
+    >
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+              <AlertTriangle class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-100">Confirmar Ejecución en Oracle</h3>
+              <p class="text-xs text-slate-400">Verifica los datos antes de ejecutar el proceso</p>
+            </div>
+          </div>
+          <button 
+            type="button"
+            @click="cancelExecution" 
+            class="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition"
+          >
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="space-y-3.5 text-xs">
+          <!-- Objeto y Tipo -->
+          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 font-medium">Objeto a invocar:</span>
+              <span 
+                class="text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase"
+                :class="activeSubTab === 'sp' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'"
+              >
+                {{ activeSubTab === 'sp' ? 'Stored Procedure' : 'Función Oracle' }}
+              </span>
+            </div>
+            <div class="text-sm font-mono font-bold text-slate-100 break-all">
+              {{ selectedItem }}
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-mono">
+              <span class="text-slate-500">Servidor:</span>
+              <span class="text-indigo-400 truncate">{{ store.apiUrl }}</span>
+            </div>
+          </div>
+
+          <!-- Parámetros / Binds Preview -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-slate-400">
+              <span class="font-medium">Parámetros enviados (JSON Body):</span>
+              <span class="text-[11px] text-slate-500 font-mono">
+                {{ Object.keys(payloadToExecute).length }} parámetro(s)
+              </span>
+            </div>
+            <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-36 leading-relaxed">{{ JSON.stringify(payloadToExecute, null, 2) }}</pre>
+          </div>
+
+          <!-- Advertencia de impacto en base de datos -->
+          <div class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] leading-relaxed">
+            <AlertCircle class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span class="font-semibold text-amber-200">Atención:</span> Esta acción ejecutará código PL/SQL directamente en la base de datos Oracle 11g. Los cambios en datos o transacciones pueden ser permanentes.
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+          <button 
+            type="button"
+            @click="cancelExecution"
+            class="w-full sm:w-auto px-4 py-2.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+          >
+            Cancelar
+          </button>
+          <button 
+            type="button"
+            @click="confirmAndExecute" 
+            :disabled="isExecuting"
+            class="w-full sm:w-auto px-5 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+          >
+            <Play class="w-3.5 h-3.5 fill-current" />
+            <span>Confirmar y Ejecutar</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -205,9 +296,11 @@ import {
   Play, 
   RefreshCw, 
   AlertCircle, 
+  AlertTriangle,
   CheckCircle,
   Copy,
-  Check
+  Check,
+  X
 } from '@lucide/vue';
 
 const store = useAdminStore();
@@ -222,6 +315,9 @@ const executionError = ref(null);
 const executionTime = ref(null);
 const hasCopiedEndpoint = ref(false);
 const copiedEndpointItem = ref(null);
+
+const showConfirmModal = ref(false);
+const payloadToExecute = ref({});
 
 const currentFullProcedureUrl = computed(() => {
   if (!selectedItem.value) return '';
@@ -307,20 +403,41 @@ function selectItem(item) {
   }
 }
 
-async function executeCall() {
+function promptExecutionConfirm() {
+  if (!selectedItem.value) return;
+  try {
+    payloadToExecute.value = JSON.parse(rawPayload.value || '{}');
+    showConfirmModal.value = true;
+  } catch (err) {
+    alert('JSON inválido en parámetros de entrada: ' + err.message);
+  }
+}
+
+function cancelExecution() {
+  showConfirmModal.value = false;
+}
+
+async function confirmAndExecute() {
+  showConfirmModal.value = false;
+  await executeCall(payloadToExecute.value);
+}
+
+async function executeCall(bodyParam) {
   if (!selectedItem.value) return;
   isExecuting.value = true;
   executionResult.value = null;
   executionError.value = null;
   executionTime.value = null;
 
-  let body = {};
-  try {
-    body = JSON.parse(rawPayload.value);
-  } catch (err) {
-    alert('JSON inválido en parámetros de entrada');
-    isExecuting.value = false;
-    return;
+  let body = bodyParam;
+  if (!body) {
+    try {
+      body = JSON.parse(rawPayload.value || '{}');
+    } catch (err) {
+      alert('JSON inválido en parámetros de entrada');
+      isExecuting.value = false;
+      return;
+    }
   }
 
   const start = performance.now();
@@ -339,6 +456,9 @@ async function executeCall() {
 }
 
 async function syncFromOracle() {
+  if (!confirm('¿Deseas consultar ALL_ARGUMENTS en Oracle para introspeccionar y sincronizar todos los procedimientos y funciones?')) {
+    return;
+  }
   isSyncing.value = true;
   try {
     const res = await api.syncOracleProcedures();
