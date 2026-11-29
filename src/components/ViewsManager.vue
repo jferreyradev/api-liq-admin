@@ -443,17 +443,35 @@
 
         <!-- Modal Body -->
         <div class="p-6 overflow-y-auto space-y-4 text-xs">
+          <!-- Error Alert Banner -->
+          <div v-if="createModalError" class="p-3 bg-rose-950/40 border border-rose-800/80 rounded-lg text-rose-300 text-xs space-y-1.5">
+            <div class="flex items-start gap-2">
+              <AlertCircle class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-rose-200">
+                  Error al {{ isEditMode ? 'actualizar' : 'crear' }} vista {{ createModalError.code ? `(${createModalError.code})` : '' }}:
+                </div>
+                <div class="mt-0.5 text-rose-300 font-mono text-[11px] whitespace-pre-wrap break-words">
+                  {{ createModalError.message }}
+                </div>
+                <div v-if="createModalError.hint" class="mt-2 p-2 bg-amber-950/50 border border-amber-800/60 rounded text-amber-200 text-[11px] leading-relaxed">
+                  💡 <b>Diagnóstico / Solución:</b> {{ createModalError.hint }}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Creation Mode Switcher (Solo al crear nueva) -->
           <div v-if="!isEditMode" class="flex items-center gap-2 bg-slate-950 p-1 rounded-lg border border-slate-800">
             <button 
-              @click="creationMode = 'sql'"
+              @click="creationMode = 'sql'; createModalError = null"
               class="flex-1 py-2 rounded-md font-semibold transition"
               :class="creationMode === 'sql' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'"
             >
               1. A partir de Consulta SQL (SELECT)
             </button>
             <button 
-              @click="creationMode = 'oracle'"
+              @click="creationMode = 'oracle'; createModalError = null"
               class="flex-1 py-2 rounded-md font-semibold transition"
               :class="creationMode === 'oracle' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'"
             >
@@ -594,6 +612,7 @@ const showCreateModal = ref(false);
 const isEditMode = ref(false);
 const creationMode = ref('sql'); // 'sql' | 'oracle'
 const isSubmitting = ref(false);
+const createModalError = ref(null);
 const newViewForm = ref({
   name: '',
   description: '',
@@ -840,6 +859,7 @@ async function handleImportFile(event) {
 function openCreateModal() {
   isEditMode.value = false;
   creationMode.value = 'sql';
+  createModalError.value = null;
   newViewForm.value = {
     name: '',
     description: '',
@@ -853,6 +873,7 @@ function openEditModal() {
   if (!selectedView.value) return;
   isEditMode.value = true;
   creationMode.value = 'sql';
+  createModalError.value = null;
   newViewForm.value = {
     name: selectedView.value,
     description: selectedViewMeta.value?.description || '',
@@ -883,6 +904,7 @@ async function deleteViewAction() {
 async function submitCreateView() {
   if (!isFormValid.value) return;
   isSubmitting.value = true;
+  createModalError.value = null;
 
   try {
     const payload = {
@@ -904,7 +926,27 @@ async function submitCreateView() {
     await store.fetchViews();
     selectView(payload.viewName);
   } catch (err) {
-    alert(`❌ Error al ${isEditMode.value ? 'actualizar' : 'crear'} vista: ${err.message}`);
+    console.error('Error al guardar vista en Oracle:', err);
+    const errorMsg = (typeof err.data === 'object' && (err.data.error || err.data.message))
+      ? (err.data.error || err.data.message)
+      : err.message || 'Error del servidor';
+    const errorCode = err.data?.code || (err.status ? `HTTP ${err.status}` : '');
+
+    let hint = '';
+    const errText = String(errorMsg) + ' ' + String(err.message);
+    if (errText.includes('ORA-00942') || errText.includes('API_VIEW_MAPPER') || errText.includes('SP_UPSERT_VISTA')) {
+      hint = 'La tabla API_VIEW_MAPPER o el procedimiento SP_UPSERT_VISTA no están creados en la base de datos Oracle. Ejecuta el script DDL scripts/oracle_api_view_mapper.sql en el esquema Oracle US_SUELDO vía DBeaver o SQL Developer.';
+    } else if (errText.includes('SELECT') || errText.includes('FROM') || errText.includes('parseSql')) {
+      hint = 'Verifica la sintaxis de la consulta SQL. Debe ser una sentencia SELECT válida con cláusula FROM explícita.';
+    } else if (errText.includes('columnas') || errText.includes('ALL_TAB_COLUMNS') || errText.includes('No se encontraron columnas')) {
+      hint = 'No se encontraron columnas para esa tabla o vista física en Oracle (ALL_TAB_COLUMNS). Comprueba que el nombre esté bien escrito y pertenezca al esquema accesible por la API.';
+    }
+
+    createModalError.value = {
+      message: errorMsg,
+      code: errorCode,
+      hint
+    };
   } finally {
     isSubmitting.value = false;
   }
