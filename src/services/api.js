@@ -148,6 +148,10 @@ class ApiService {
     return this.request('/api/view/refresh', { method: 'POST' });
   }
 
+  async initViewMapper() {
+    return this.request('/api/admin/init-view-mapper', { method: 'POST' });
+  }
+
   async executeSql(sql, binds = {}, limit = 50) {
     return this.request('/api/sql/execute', {
       method: 'POST',

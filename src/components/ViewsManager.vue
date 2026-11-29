@@ -51,6 +51,18 @@
           <span class="hidden sm:inline">Vaciar Caché</span>
         </button>
 
+        <!-- Inicializar Tabla Oracle -->
+        <button 
+          v-if="store.isAdminVerified"
+          @click="initializeOracleInfrastructure"
+          :disabled="isInitializingDb"
+          class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-700 transition shadow-sm"
+          title="Crea o verifica la tabla API_VIEW_MAPPER y los procedimientos en Oracle de forma segura"
+        >
+          <Database class="w-4 h-4" :class="{ 'animate-spin': isInitializingDb }" />
+          <span class="hidden sm:inline">{{ isInitializingDb ? 'Inicializando...' : 'Inicializar en Oracle' }}</span>
+        </button>
+
         <!-- Recargar Catálogo Local -->
         <button 
           @click="loadViews" 
@@ -456,6 +468,16 @@
                 </div>
                 <div v-if="createModalError.hint" class="mt-2 p-2 bg-amber-950/50 border border-amber-800/60 rounded text-amber-200 text-[11px] leading-relaxed">
                   💡 <b>Diagnóstico / Solución:</b> {{ createModalError.hint }}
+                  <div v-if="createModalError.hint.includes('API_VIEW_MAPPER') || createModalError.message.includes('API_VIEW_MAPPER') || createModalError.message.includes('ORA-00942')" class="mt-2 pt-2 border-t border-amber-800/40">
+                    <button 
+                      @click="initializeOracleInfrastructure"
+                      :disabled="isInitializingDb"
+                      class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-md font-semibold text-xs transition shadow-sm"
+                    >
+                      <Database class="w-3.5 h-3.5" :class="{ 'animate-spin': isInitializingDb }" />
+                      <span>{{ isInitializingDb ? 'Inicializando en Oracle...' : '⚡ Inicializar Tabla y SPs en Oracle Ahora' }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -580,7 +602,8 @@ import {
   X,
   Save,
   Pencil,
-  Trash2
+  Trash2,
+  Database
 } from '@lucide/vue';
 
 const store = useAdminStore();
@@ -853,6 +876,25 @@ async function handleImportFile(event) {
     alert(`❌ Error al importar archivo JSON: ${err.message}`);
   } finally {
     event.target.value = '';
+  }
+}
+
+const isInitializingDb = ref(false);
+
+async function initializeOracleInfrastructure() {
+  if (!confirm('¿Deseas inicializar la tabla API_VIEW_MAPPER y los procedimientos en Oracle? Esta operación es segura e idempotente.')) {
+    return;
+  }
+  isInitializingDb.value = true;
+  try {
+    const res = await api.initViewMapper();
+    alert(`✅ ${res.message || 'Infraestructura de vistas inicializada exitosamente en Oracle.'}`);
+    createModalError.value = null;
+    await refreshCache();
+  } catch (err) {
+    alert(`❌ Error inicializando en Oracle: ${err.message}`);
+  } finally {
+    isInitializingDb.value = false;
   }
 }
 
