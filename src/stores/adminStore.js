@@ -33,10 +33,20 @@ export const useAdminStore = defineStore('admin', {
     proceduresList: [],
     proceduresMap: {},
     functionsList: [],
-    functionsMap: {}
+    functionsMap: {},
+
+    // RBAC: Roles, Menús y Permisos
+    rbacRoles: [],
+    rbacMenus: [],
+    rbacRoleMenus: [],
+    rbacUsers: [],
+    rbacLoading: false,
+    rbacError: null
   }),
 
   getters: {
+    rbacRolesCount: (state) => state.rbacRoles.length,
+    rbacMenusCount: (state) => state.rbacMenus.length,
     poolStats: (state) => {
       return state.statusData?.database || state.poolData?.pool || {};
     },
@@ -333,6 +343,82 @@ export const useAdminStore = defineStore('admin', {
         console.error('Error al listar funciones:', err);
         throw err;
       }
+    },
+
+    // --- Acciones de RBAC (Roles, Menús, Permisos, Usuarios) ---
+    async fetchRbacData() {
+      this.rbacLoading = true;
+      this.rbacError = null;
+      try {
+        const data = await api.getRbacData();
+        this.rbacRoles = Array.isArray(data.roles) ? data.roles : [];
+        this.rbacMenus = Array.isArray(data.menus) ? data.menus : [];
+        this.rbacRoleMenus = Array.isArray(data.roleMenus) ? data.roleMenus : [];
+        this.rbacUsers = Array.isArray(data.users) ? data.users : [];
+        return data;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al obtener datos RBAC';
+        console.error('Error fetchRbacData:', err);
+        throw err;
+      } finally {
+        this.rbacLoading = false;
+      }
+    },
+
+    async saveRolePermissions(idRol, menuIds) {
+      this.recordActivity();
+      const res = await api.saveRolePermissions(idRol, menuIds);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async createRole(data) {
+      this.recordActivity();
+      const res = await api.createRole(data);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async updateRole(id, data) {
+      this.recordActivity();
+      const res = await api.updateRole(id, data);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async deleteRole(id) {
+      this.recordActivity();
+      const res = await api.deleteRole(id);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async createMenu(data) {
+      this.recordActivity();
+      const res = await api.createMenu(data);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async updateMenu(id, data) {
+      this.recordActivity();
+      const res = await api.updateMenu(id, data);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async deleteMenu(id) {
+      this.recordActivity();
+      const res = await api.deleteMenu(id);
+      await this.fetchRbacData();
+      return res;
+    },
+
+    async updateUserRole(idUs, rol) {
+      this.recordActivity();
+      const res = await api.updateUserRole(idUs, rol);
+      await this.fetchRbacData();
+      return res;
     }
   }
 });

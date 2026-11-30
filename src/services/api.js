@@ -222,6 +222,106 @@ class ApiService {
       body: JSON.stringify(payload)
     });
   }
+
+  // --- Endpoints de Administración RBAC (Roles, Menús, Permisos, Usuarios) ---
+  async getRbacData() {
+    try {
+      return await this.request('/api/admin/rbac/data');
+    } catch (err) {
+      // Fallback transparente si el endpoint no está disponible (ej. servidor desactualizado)
+      if (err.status === 404) {
+        console.warn('Fallback a endpoints de vistas para RBAC...');
+        const [rolesRes, menusRes, usersRes] = await Promise.all([
+          this.getViewData('roles').catch(() => []),
+          this.getViewData('frontMenu').catch(() => []),
+          this.getViewData('users').catch(() => [])
+        ]);
+
+        const roles = Array.isArray(rolesRes) ? rolesRes.map(r => ({
+          IDROL: r.IdRol ?? r.IDROL,
+          DESCRIPCION: r.Descripcion ?? r.DESCRIPCION
+        })) : [];
+
+        const menus = Array.isArray(menusRes) ? menusRes.map(m => ({
+          IDMENU: m.Id ?? m.IDMENU,
+          DESCRIPCION: m.Descripcion ?? m.DESCRIPCION,
+          PATH: m.Path ?? m.PATH
+        })) : [];
+
+        const users = Array.isArray(usersRes) ? usersRes.map(u => ({
+          IDUS: u.Id ?? u.IDUS,
+          DNI: u.DNI,
+          USUARIO: u.UserName ?? u.USUARIO,
+          MAIL: u.email ?? u.MAIL,
+          IDESTADOUS: u.Estado ?? u.IDESTADOUS,
+          ROL: u.Rol ?? u.ROL,
+          APP: u.App ?? u.APP
+        })) : [];
+
+        return {
+          roles,
+          menus,
+          roleMenus: [],
+          users
+        };
+      }
+      throw err;
+    }
+  }
+
+  async createRole(data) {
+    return this.request('/api/admin/rbac/roles', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  }
+
+  async updateRole(id, data) {
+    return this.request(`/api/admin/rbac/roles/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    });
+  }
+
+  async deleteRole(id) {
+    return this.request(`/api/admin/rbac/roles/${id}`, {
+      method: 'DELETE'
+    });
+  }
+
+  async createMenu(data) {
+    return this.request('/api/admin/rbac/menus', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  }
+
+  async updateMenu(id, data) {
+    return this.request(`/api/admin/rbac/menus/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    });
+  }
+
+  async deleteMenu(id) {
+    return this.request(`/api/admin/rbac/menus/${id}`, {
+      method: 'DELETE'
+    });
+  }
+
+  async saveRolePermissions(idRol, menuIds) {
+    return this.request('/api/admin/rbac/permissions', {
+      method: 'POST',
+      body: JSON.stringify({ idRol, menuIds })
+    });
+  }
+
+  async updateUserRole(idUs, rol) {
+    return this.request(`/api/admin/rbac/users/${idUs}/role`, {
+      method: 'PUT',
+      body: JSON.stringify({ rol })
+    });
+  }
 }
 
 export const api = new ApiService();

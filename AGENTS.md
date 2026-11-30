@@ -30,6 +30,7 @@ api-liq-admin/
 │   │   ├── Dashboard.vue        # Métricas en vivo (Uptime, Node version, medidor de Pool Oracle 11g)
 │   │   ├── ViewsManager.vue     # Catálogo interactivo de vistas maestras con paginación ROWNUM
 │   │   ├── ProceduresManager.vue# Introspección y ejecución de Stored Procedures y Funciones PL/SQL
+│   │   ├── RbacManager.vue      # Gestión de Roles, Menús (liq-panel), Matriz de Permisos y Asignación de Usuarios
 │   │   ├── SqlStudio.vue        # Editor SELECT interactivo con auto-conversión a endpoints
 │   │   ├── ImporterManager.vue  # Carga masiva por lotes (Excel/CSV) con mapeo visual
 │   │   ├── SettingsModal.vue    # Configuración de URL base y X-Admin-Key persistidos en localStorage
@@ -72,6 +73,13 @@ api-liq-admin/
 4. **Carga Masiva (Excel / CSV):**
    - `POST /api/import/preview`: Recibe archivo binario y retorna columnas + 10 filas de muestra.
    - `POST /api/import/execute`: Ejecuta `executeMany` por lotes en Oracle.
+
+5. **Roles, Menús y Permisos (RBAC):**
+   - `GET /api/admin/rbac/data`: Estado integral de roles (`SG_ROLES`), menús (`SG_MENU`), permisos (`SG_ROLES_MENU`) y usuarios (`SG_USUARIO`).
+   - `POST /api/admin/rbac/roles` & `PUT/DELETE /api/admin/rbac/roles/:id`: CRUD de roles.
+   - `POST /api/admin/rbac/menus` & `PUT/DELETE /api/admin/rbac/menus/:id`: CRUD de rutas de router consumidas por `liq-panel`.
+   - `POST /api/admin/rbac/permissions`: Actualización transaccional de matriz de accesos por rol.
+   - `PUT /api/admin/rbac/users/:id/role`: Asignación en vivo de rol a usuarios.
 
 ---
 

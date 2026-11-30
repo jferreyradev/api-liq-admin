@@ -19,6 +19,7 @@
           <Dashboard v-if="store.activeTab === 'dashboard'" />
           <ViewsManager v-else-if="store.activeTab === 'views'" />
           <ProceduresManager v-else-if="store.activeTab === 'procedures'" />
+          <RbacManager v-else-if="store.activeTab === 'rbac'" />
           <SqlStudio v-else-if="store.activeTab === 'sqlStudio'" />
           <ImporterManager v-else-if="store.activeTab === 'importer'" />
           <div v-else-if="store.activeTab === 'settings'" class="p-4">
@@ -86,6 +87,7 @@ import Sidebar from './components/Sidebar.vue';
 import Dashboard from './components/Dashboard.vue';
 import ViewsManager from './components/ViewsManager.vue';
 import ProceduresManager from './components/ProceduresManager.vue';
+import RbacManager from './components/RbacManager.vue';
 import SqlStudio from './components/SqlStudio.vue';
 import ImporterManager from './components/ImporterManager.vue';
 import SettingsModal from './components/SettingsModal.vue';

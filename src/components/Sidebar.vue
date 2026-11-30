@@ -95,6 +95,7 @@ import {
   Code2, 
   Terminal, 
   FileSpreadsheet,
+  ShieldCheck,
   Settings,
   LogOut,
   LogIn
@@ -106,6 +107,7 @@ const navItems = computed(() => [
   { id: 'dashboard', label: 'Dashboard & Pool', icon: LayoutDashboard },
   { id: 'views', label: 'Vistas de la API', icon: Table, badge: store.viewsList.length || undefined },
   { id: 'procedures', label: 'SPs & Funciones', icon: Code2, badge: (store.proceduresList.length + store.functionsList.length) || undefined },
+  { id: 'rbac', label: 'Roles & Rutas', icon: ShieldCheck, badge: store.rbacRolesCount || undefined },
   { id: 'sqlStudio', label: 'SQL Studio', icon: Terminal },
   { id: 'importer', label: 'Importador Excel/CSV', icon: FileSpreadsheet },
   { id: 'settings', label: 'Configuración', icon: Settings }
