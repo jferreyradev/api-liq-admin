@@ -81,9 +81,10 @@ Un entorno interactivo para administradores de base de datos y desarrolladores:
 
 ---
 
-## 📥 7. Importador Masivo (Excel / CSV)
+## 📥 7. Importador Masivo (Excel / CSV / TXT Delimitado)
 Permite subir archivos masivos directamente a tablas de Oracle:
-1. **Arrastra y suelta** o selecciona un archivo `.xlsx`, `.xls` o `.csv`.
+1. **Arrastra y suelta** o selecciona un archivo `.xlsx`, `.xls`, `.csv`, `.tsv` o `.txt`.
+   - *Nota sobre archivos de texto (.txt):* Se admiten archivos delimitados por tabulaciones (`\t`), punto y coma (`;`) o comas (`,`). La primera fila debe contener los nombres de las columnas que coincidan con la tabla destino en Oracle. Si es texto plano de una sola columna (ej. `LINEA`), cada renglón se insertará en dicha columna.
 2. Haz clic en **"Analizar Archivo"** para previsualizar las columnas y las primeras 10 filas de muestra.
 3. Ingresa el **Nombre de la Tabla Destino** en Oracle (ej: `TMP_CARGA_SUELDOS`).
 4. Opciones de Carga:

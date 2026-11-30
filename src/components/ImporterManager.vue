@@ -12,7 +12,7 @@
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm">
       <h2 class="text-sm font-semibold text-slate-200 mb-3 flex items-center gap-2">
         <span class="w-5 h-5 rounded-full bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-xs font-bold">1</span>
-        Seleccionar Archivo (Excel o CSV)
+        Seleccionar Archivo (Excel, CSV o TXT Delimitado)
       </h2>
 
       <div 
@@ -26,7 +26,7 @@
         <input 
           ref="fileInput" 
           type="file" 
-          accept=".xlsx,.xls,.csv" 
+          accept=".xlsx,.xls,.csv,.txt,.tsv" 
           class="hidden" 
           @change="handleFileChange" 
         />
@@ -37,7 +37,7 @@
           <span class="text-indigo-400 font-semibold">Haz clic para subir</span> o arrastra y suelta tu archivo aquí
         </div>
         <div class="text-[11px] text-slate-500 mt-1">
-          Archivos compatibles: .xlsx, .xls, .csv (hasta 50 MB)
+          Archivos compatibles: .xlsx, .xls, .csv, .txt, .tsv delimitados (hasta 50 MB)
         </div>
       </div>
 
