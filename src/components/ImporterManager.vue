@@ -42,20 +42,44 @@
       </div>
 
       <!-- File Details if loaded -->
-      <div v-if="selectedFile" class="mt-4 p-3 bg-slate-950/60 border border-slate-800 rounded-lg flex items-center justify-between text-xs">
-        <div class="flex items-center gap-2">
-          <FileSpreadsheet class="w-4 h-4 text-emerald-400" />
-          <span class="font-mono text-slate-200">{{ selectedFile.name }}</span>
-          <span class="text-slate-500 font-mono">({{ (selectedFile.size / 1024).toFixed(1) }} KB)</span>
+      <div v-if="selectedFile" class="mt-4 space-y-3">
+        <div class="p-3 bg-slate-950/60 border border-slate-800 rounded-lg flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <FileSpreadsheet class="w-4 h-4 text-emerald-400" />
+            <span class="font-mono text-slate-200">{{ selectedFile.name }}</span>
+            <span class="text-slate-500 font-mono">({{ (selectedFile.size / 1024).toFixed(1) }} KB)</span>
+          </div>
+          <button 
+            @click="uploadAndPreview" 
+            :disabled="isPreviewing"
+            class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer"
+          >
+            <Eye class="w-3.5 h-3.5" />
+            <span>{{ isPreviewing ? 'Analizando...' : 'Previsualizar y Mapear' }}</span>
+          </button>
         </div>
-        <button 
-          @click="uploadAndPreview" 
-          :disabled="isPreviewing"
-          class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-md text-xs font-semibold transition"
-        >
-          <Eye class="w-3.5 h-3.5" />
-          <span>{{ isPreviewing ? 'Analizando...' : 'Previsualizar y Mapear' }}</span>
-        </button>
+
+        <!-- Opción para texto plano continuo (cadena de caracteres sin encabezado) -->
+        <div class="p-3 bg-indigo-950/40 border border-indigo-800/60 rounded-xl text-xs space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer text-indigo-300 font-medium">
+            <input 
+              v-model="isRawTextMode" 
+              type="checkbox" 
+              class="rounded bg-slate-950 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" 
+            />
+            <span>Tratar como archivo de texto plano (1 registro de cadena por renglón sin encabezados)</span>
+          </label>
+          <div v-if="isRawTextMode" class="flex items-center gap-2 pl-6">
+            <span class="text-slate-400 text-[11px]">Guardar cada renglón en la columna:</span>
+            <input 
+              v-model="rawTextColumn" 
+              type="text" 
+              placeholder="CADENA" 
+              class="bg-slate-900 border border-indigo-700/60 rounded px-2.5 py-1 text-emerald-400 font-mono text-xs uppercase w-36 focus:outline-none focus:border-indigo-400"
+            />
+            <span class="text-slate-500 text-[11px] font-mono">Ej: CADENA, LINEA, etc.</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -105,6 +129,32 @@
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Column Mapping Controls -->
+      <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium text-slate-300">Mapeo de Columnas hacia Oracle:</span>
+          <span class="text-[11px] text-slate-500 font-mono">Archivo ➔ Tabla</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+          <div 
+            v-for="col in previewData.columns" 
+            :key="col"
+            class="flex items-center gap-2 bg-slate-900 border border-slate-700/60 rounded px-2.5 py-1.5 text-xs"
+          >
+            <span class="text-slate-400 font-mono truncate flex-1 text-[11px]" :title="col">
+              {{ col }}
+            </span>
+            <span class="text-slate-600">➔</span>
+            <input 
+              v-model="columnMapping[col]"
+              type="text"
+              class="w-32 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 font-mono text-emerald-400 text-xs uppercase focus:outline-none focus:border-indigo-500"
+              placeholder="COLUMNA_ORACLE"
+            />
+          </div>
         </div>
       </div>
 
@@ -236,17 +286,49 @@ const truncateBefore = ref(false);
 const isAtomic = ref(true);
 const isExecutingImport = ref(false);
 const showImportConfirmModal = ref(false);
+const isRawTextMode = ref(false);
+const rawTextColumn = ref('CADENA');
+const columnMapping = ref({});
+
+async function inspectFile(file) {
+  selectedFile.value = file;
+  previewData.value = null;
+
+  if (!file) return;
+
+  const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+  if (!isExcel) {
+    try {
+      const slice = await file.slice(0, 2048).text();
+      const firstLine = slice.split(/\r?\n/)[0] || '';
+      // Si la primera línea no tiene delimitadores estándar (; , \t) o contiene espacios y es larga:
+      if (!firstLine.includes(';') && !firstLine.includes(',') && !firstLine.includes('\t')) {
+        isRawTextMode.value = true;
+        rawTextColumn.value = 'CADENA';
+        if (!targetTable.value) {
+          targetTable.value = 'TMP_CADENA';
+        }
+      } else {
+        isRawTextMode.value = false;
+      }
+    } catch {
+      isRawTextMode.value = false;
+    }
+  } else {
+    isRawTextMode.value = false;
+  }
+}
 
 function handleDrop(e) {
   isDragging.value = false;
   if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-    selectedFile.value = e.dataTransfer.files[0];
+    inspectFile(e.dataTransfer.files[0]);
   }
 }
 
 function handleFileChange(e) {
   if (e.target.files && e.target.files[0]) {
-    selectedFile.value = e.target.files[0];
+    inspectFile(e.target.files[0]);
   }
 }
 
@@ -254,8 +336,30 @@ async function uploadAndPreview() {
   if (!selectedFile.value) return;
   isPreviewing.value = true;
   try {
-    const res = await api.previewImportFile(selectedFile.value);
+    let fileToSend = selectedFile.value;
+
+    if (isRawTextMode.value) {
+      const text = await selectedFile.value.text();
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      const col = (rawTextColumn.value.trim() || 'CADENA').toUpperCase();
+      const csvContent = col + '\n' + lines.join('\n');
+      fileToSend = new File([csvContent], `${selectedFile.value.name}.csv`, { type: 'text/csv' });
+    }
+
+    const res = await api.previewImportFile(fileToSend);
     previewData.value = res;
+
+    const mapping = {};
+    if (res.columns) {
+      res.columns.forEach(col => {
+        mapping[col] = isRawTextMode.value ? (rawTextColumn.value.trim() || 'CADENA').toUpperCase() : col;
+      });
+    }
+    columnMapping.value = mapping;
+
+    if (isRawTextMode.value && !targetTable.value) {
+      targetTable.value = 'TMP_CADENA';
+    }
   } catch (err) {
     alert(`❌ Error al analizar archivo: ${err.message}`);
   } finally {
@@ -278,10 +382,9 @@ async function executeImport() {
   isExecutingImport.value = true;
 
   try {
-    // Mapeo automático directo 1:1 por defecto
     const mapping = {};
     for (const col of previewData.value.columns) {
-      mapping[col] = col;
+      mapping[col] = (columnMapping.value[col] || col).trim().toUpperCase();
     }
 
     const payload = {
@@ -293,10 +396,11 @@ async function executeImport() {
     };
 
     const res = await api.executeImport(payload);
-    alert(`🎉 Importación completada con éxito:\nFilas insertadas: ${res.inserted || res.totalRows || 'Completado'}\nTabla: ${targetTable.value.toUpperCase()}`);
+    alert(`🎉 Importación completada con éxito:\nFilas insertadas: ${res.inserted || res.rowsInserted || res.totalRows || 'Completado'}\nTabla: ${targetTable.value.toUpperCase()}`);
     selectedFile.value = null;
     previewData.value = null;
     targetTable.value = '';
+    columnMapping.value = {};
   } catch (err) {
     alert(`❌ Error durante la importación: ${err.message}`);
   } finally {
