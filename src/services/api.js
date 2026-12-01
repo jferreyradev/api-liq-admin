@@ -226,43 +226,70 @@ class ApiService {
   // --- Endpoints de Administración RBAC (Roles, Menús, Permisos, Usuarios) ---
   async getRbacData() {
     try {
-      return await this.request('/api/admin/rbac/data');
+      const data = await this.request('/api/admin/rbac/data');
+      return {
+        roles: Array.isArray(data.roles) ? data.roles.map(r => ({
+          ...r,
+          IDROL: Number(r.IDROL ?? r.IdRol),
+          DESCRIPCION: String(r.DESCRIPCION ?? r.Descripcion ?? '').trim()
+        })) : [],
+        menus: Array.isArray(data.menus) ? data.menus.map(m => ({
+          ...m,
+          IDMENU: Number(m.IDMENU ?? m.IdMenu ?? m.ID ?? m.Id),
+          DESCRIPCION: String(m.DESCRIPCION ?? m.Descripcion ?? '').trim(),
+          PATH: String(m.PATH ?? m.Path ?? '').trim()
+        })) : [],
+        roleMenus: Array.isArray(data.roleMenus) ? data.roleMenus.map(rm => ({
+          ...rm,
+          IDROL: Number(rm.IDROL ?? rm.IdRol),
+          IDMENU: Number(rm.IDMENU ?? rm.IdMenu)
+        })) : [],
+        users: Array.isArray(data.users) ? data.users : [],
+        isFallback: false
+      };
     } catch (err) {
       // Fallback transparente si el endpoint no está disponible (ej. servidor desactualizado)
       if (err.status === 404) {
         console.warn('Fallback a endpoints de vistas para RBAC...');
-        const [rolesRes, menusRes, usersRes] = await Promise.all([
+        const [rolesRes, menusRes, roleMenusRes, usersRes] = await Promise.all([
           this.getViewData('roles').catch(() => []),
           this.getViewData('frontMenu').catch(() => []),
+          this.getViewData('frontMenuRol').catch(() => []),
           this.getViewData('users').catch(() => [])
         ]);
 
         const roles = Array.isArray(rolesRes) ? rolesRes.map(r => ({
-          IDROL: r.IdRol ?? r.IDROL,
-          DESCRIPCION: r.Descripcion ?? r.DESCRIPCION
+          IDROL: Number(r.IdRol ?? r.IDROL),
+          DESCRIPCION: String(r.Descripcion ?? r.DESCRIPCION ?? '').trim()
         })) : [];
 
         const menus = Array.isArray(menusRes) ? menusRes.map(m => ({
-          IDMENU: m.Id ?? m.IDMENU,
-          DESCRIPCION: m.Descripcion ?? m.DESCRIPCION,
-          PATH: m.Path ?? m.PATH
+          IDMENU: Number(m.Id ?? m.ID ?? m.IDMENU),
+          DESCRIPCION: String(m.Descripcion ?? m.DESCRIPCION ?? '').trim(),
+          PATH: String(m.Path ?? m.PATH ?? '').trim()
+        })) : [];
+
+        const roleMenus = Array.isArray(roleMenusRes) ? roleMenusRes.map(rm => ({
+          IDROL: Number(rm.IdRol ?? rm.IDROL),
+          IDMENU: Number(rm.IdMenu ?? rm.IDMENU)
         })) : [];
 
         const users = Array.isArray(usersRes) ? usersRes.map(u => ({
-          IDUS: u.Id ?? u.IDUS,
+          IDUS: Number(u.Id ?? u.ID ?? u.IDUS),
           DNI: u.DNI,
-          USUARIO: u.UserName ?? u.USUARIO,
-          MAIL: u.email ?? u.MAIL,
-          IDESTADOUS: u.Estado ?? u.IDESTADOUS,
-          ROL: u.Rol ?? u.ROL,
+          USUARIO: u.UserName ?? u.USERNAME ?? u.USUARIO,
+          MAIL: u.email ?? u.EMAIL ?? u.MAIL,
+          IDESTADOUS: u.Estado ?? u.ESTADO ?? u.IDESTADOUS,
+          ROL: Number(u.Rol ?? u.ROL),
           APP: u.App ?? u.APP
         })) : [];
 
         return {
           roles,
           menus,
-          roleMenus: [],
-          users
+          roleMenus,
+          users,
+          isFallback: true
         };
       }
       throw err;

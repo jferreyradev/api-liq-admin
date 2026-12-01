@@ -43,6 +43,37 @@
       </div>
     </div>
 
+    <!-- Aviso de Servidor en Modo Fallback o Sin Clave Admin -->
+    <div v-if="!store.adminKey" class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs flex items-start gap-3">
+      <AlertTriangle class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+      <div class="flex-1">
+        <div class="font-bold">Modo Solo Lectura</div>
+        <div class="mt-0.5 text-amber-300/90">
+          Para consultar y guardar cambios en Roles, Rutas y Permisos debes iniciar sesión con la clave <code>X-Admin-Key</code> del servidor activo (<code>{{ store.apiUrl }}</code>).
+        </div>
+      </div>
+    </div>
+    <div v-else-if="store.rbacIsFallback" class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs flex items-start gap-3">
+      <AlertTriangle class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+      <div class="flex-1">
+        <div class="font-bold">Backend en modo compatibilidad (solo lectura)</div>
+        <div class="mt-0.5 text-amber-300/90">
+          El servidor <code>{{ store.apiUrl }}</code> aún no expone los endpoints <code>/api/admin/rbac/*</code>. Actualiza y reinicia <code>node-apiliq</code> en ese servidor para poder guardar cambios.
+        </div>
+      </div>
+    </div>
+
+    <!-- Aviso si hay Paths Duplicados en SG_MENU -->
+    <div v-if="duplicatePaths.length > 0" class="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 text-xs flex items-start gap-3">
+      <AlertTriangle class="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+      <div class="flex-1">
+        <div class="font-bold">Paths duplicados detectados en <code>SG_MENU</code></div>
+        <div class="mt-0.5 text-cyan-300/90">
+          Existen múltiples registros para: <code class="font-bold">{{ duplicatePaths.join(', ') }}</code>. Puedes eliminar el registro duplicado en la pestaña <b>Catálogo de Rutas &amp; Menús</b> para evitar confusiones en <code>liq-panel</code>.
+        </div>
+      </div>
+    </div>
+
     <!-- Success Toast -->
     <transition enter-active-class="transition duration-300 ease-out" enter-from-class="transform translate-y-2 opacity-0" enter-to-class="transform translate-y-0 opacity-100" leave-active-class="transition duration-200 ease-in" leave-from-class="transform translate-y-0 opacity-100" leave-to-class="transform translate-y-2 opacity-0">
       <div v-if="successMessage" class="fixed bottom-6 right-6 z-50 p-4 rounded-xl bg-emerald-600 text-white shadow-2xl flex items-center gap-3 text-xs font-medium border border-emerald-400">
@@ -251,9 +282,17 @@
                 </td>
 
                 <td class="py-3 px-4 font-mono">
-                  <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-indigo-300">
-                    {{ menu.PATH }}
-                  </span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-indigo-300">
+                      {{ menu.PATH }}
+                    </span>
+                    <span v-if="isDuplicatePath(menu.PATH)" class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/20" title="Hay más de un menú con este mismo path">
+                      Duplicado
+                    </span>
+                    <span v-if="getPathAliasHint(menu.PATH)" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 border border-slate-700" :title="getPathAliasHint(menu.PATH)">
+                      {{ getPathAliasHint(menu.PATH) }}
+                    </span>
+                  </div>
                 </td>
 
                 <td class="py-3 px-4 text-right">
@@ -345,9 +384,17 @@
                   </div>
                 </td>
                 <td class="py-3 px-4 font-mono">
-                  <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-slate-300">
-                    {{ menu.PATH }}
-                  </span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-slate-300">
+                      {{ menu.PATH }}
+                    </span>
+                    <span v-if="isDuplicatePath(menu.PATH)" class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                      Duplicado
+                    </span>
+                    <span v-if="getPathAliasHint(menu.PATH)" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 border border-slate-700">
+                      {{ getPathAliasHint(menu.PATH) }}
+                    </span>
+                  </div>
                 </td>
                 <td class="py-3 px-4">
                   <div class="flex flex-wrap gap-1">
@@ -790,13 +837,37 @@ const menuSearchQuery = ref('');
 const savingPermissions = ref(false);
 
 const selectedRole = computed(() => {
-  return store.rbacRoles.find(r => r.IDROL === selectedRoleId.value) || null;
+  return store.rbacRoles.find(r => Number(r.IDROL) === Number(selectedRoleId.value)) || null;
 });
+
+const duplicatePaths = computed(() => {
+  const counts = {};
+  for (const m of store.rbacMenus) {
+    const p = (m.PATH || '').toLowerCase().trim();
+    if (!p) continue;
+    counts[p] = (counts[p] || 0) + 1;
+  }
+  return Object.keys(counts).filter(p => counts[p] > 1);
+});
+
+function isDuplicatePath(path) {
+  const p = (path || '').toLowerCase().trim();
+  return duplicatePaths.value.includes(p);
+}
+
+function getPathAliasHint(path) {
+  const p = (path || '').toLowerCase().trim();
+  if (p === '/operacion' || p === '/procesos' || p === '/proceso') return 'alias → /operaciones';
+  if (p === '/acred') return 'alias → /acredit';
+  if (p === '/archivos') return 'comparte vista con /ipsst';
+  if (p === '/conceptos-cargo') return 'alias → /conceptos';
+  return '';
+}
 
 const hasUnsavedPermissions = computed(() => {
   if (tempMenuIds.value.length !== originalMenuIds.value.length) return true;
-  const setOriginal = new Set(originalMenuIds.value);
-  return tempMenuIds.value.some(id => !setOriginal.has(id));
+  const setOriginal = new Set(originalMenuIds.value.map(Number));
+  return tempMenuIds.value.some(id => !setOriginal.has(Number(id)));
 });
 
 const filteredMenus = computed(() => {
@@ -810,30 +881,31 @@ const filteredMenus = computed(() => {
 });
 
 function selectRole(idRol) {
-  selectedRoleId.value = idRol;
-  loadRolePermissions(idRol);
+  selectedRoleId.value = Number(idRol);
+  loadRolePermissions(selectedRoleId.value);
 }
 
 function loadRolePermissions(idRol) {
   const assigned = store.rbacRoleMenus
-    .filter(rm => rm.IDROL === idRol)
-    .map(rm => rm.IDMENU);
-  tempMenuIds.value = [...assigned];
-  originalMenuIds.value = [...assigned];
+    .filter(rm => Number(rm.IDROL) === Number(idRol))
+    .map(rm => Number(rm.IDMENU));
+  tempMenuIds.value = [...new Set(assigned)];
+  originalMenuIds.value = [...new Set(assigned)];
 }
 
 function toggleMenu(idMenu) {
-  const idx = tempMenuIds.value.indexOf(idMenu);
+  const id = Number(idMenu);
+  const idx = tempMenuIds.value.indexOf(id);
   if (idx >= 0) {
     tempMenuIds.value.splice(idx, 1);
   } else {
-    tempMenuIds.value.push(idMenu);
+    tempMenuIds.value.push(id);
   }
 }
 
 function toggleAllPermissions(enable) {
   if (enable) {
-    tempMenuIds.value = store.rbacMenus.map(m => m.IDMENU);
+    tempMenuIds.value = store.rbacMenus.map(m => Number(m.IDMENU));
   } else {
     tempMenuIds.value = [];
   }
@@ -844,28 +916,28 @@ function revertRolePermissions() {
 }
 
 async function saveCurrentPermissions() {
-  if (!selectedRoleId.value) return;
+  if (selectedRoleId.value === null || selectedRoleId.value === undefined) return;
   savingPermissions.value = true;
   try {
     await store.saveRolePermissions(selectedRoleId.value, tempMenuIds.value);
-    originalMenuIds.value = [...tempMenuIds.value];
+    loadRolePermissions(selectedRoleId.value);
     showSuccess(`Permisos del rol ${selectedRoleId.value} guardados exitosamente`);
   } catch (err) {
-    // el error ya se maneja en el store
+    // el error ya se muestra en el banner vía store.rbacError
   } finally {
     savingPermissions.value = false;
   }
 }
 
 function getRoleAssignedCount(idRol) {
-  return store.rbacRoleMenus.filter(rm => rm.IDROL === idRol).length;
+  return store.rbacRoleMenus.filter(rm => Number(rm.IDROL) === Number(idRol)).length;
 }
 
 function getRolesWithMenu(idMenu) {
   const roleIds = store.rbacRoleMenus
-    .filter(rm => rm.IDMENU === idMenu)
-    .map(rm => rm.IDROL);
-  return store.rbacRoles.filter(r => roleIds.includes(r.IDROL));
+    .filter(rm => Number(rm.IDMENU) === Number(idMenu))
+    .map(rm => Number(rm.IDROL));
+  return store.rbacRoles.filter(r => roleIds.includes(Number(r.IDROL)));
 }
 
 function isIpsstRoute(path) {
@@ -1011,15 +1083,16 @@ async function executeDeleteMenu() {
 // Modal Sugerencias de Rutas
 const showSuggestModal = ref(false);
 const knownRoutes = [
-  { path: '/ipsst', title: 'Obra Social IPSST (Exportación y Carga Nov)' },
-  { path: '/hojas', title: 'Hojas de Novedades' },
-  { path: '/panel', title: 'Panel General y Métricas' },
+  { path: '/panel', title: 'Panel General y Liquidaciones' },
   { path: '/boletas', title: 'Boletas de Sueldo' },
   { path: '/agentes', title: 'Padrón de Agentes' },
   { path: '/cargos', title: 'Cargos y Plantas' },
-  { path: '/conceptos', title: 'Conceptos de Liquidación' },
+  { path: '/conceptos', title: 'Cargos y Conceptos a Liquidar' },
+  { path: '/hojas', title: 'Hojas de Novedades' },
+  { path: '/operaciones', title: 'Operaciones y Procesos' },
   { path: '/acredit', title: 'Acreditación Bancaria' },
   { path: '/prevision', title: 'Previsión Social' },
+  { path: '/ipsst', title: 'Obra Social IPSST (Exportación y Carga Nov)' },
   { path: '/repo', title: 'Reportes y Estadísticas' },
   { path: '/validaciones', title: 'Validaciones y Auditoría' },
   { path: '/users', title: 'Administración de Usuarios' }
@@ -1050,16 +1123,25 @@ async function addSuggestedRoute(suggested) {
 async function loadData() {
   try {
     await store.fetchRbacData();
-    if (!selectedRoleId.value && store.rbacRoles.length > 0) {
-      selectedRoleId.value = store.rbacRoles[0].IDROL;
+    const stillExists = store.rbacRoles.some(r => Number(r.IDROL) === Number(selectedRoleId.value));
+    if ((!selectedRoleId.value || !stillExists) && store.rbacRoles.length > 0) {
+      selectedRoleId.value = Number(store.rbacRoles[0].IDROL);
     }
-    if (selectedRoleId.value) {
+    if (selectedRoleId.value !== null && selectedRoleId.value !== undefined) {
       loadRolePermissions(selectedRoleId.value);
     }
   } catch (err) {
     console.warn('Error inicial RBAC:', err);
   }
 }
+
+// Recargar automáticamente si el usuario cambia de servidor en el Navbar
+watch(() => store.apiUrl, () => {
+  selectedRoleId.value = null;
+  tempMenuIds.value = [];
+  originalMenuIds.value = [];
+  loadData();
+});
 
 onMounted(() => {
   loadData();

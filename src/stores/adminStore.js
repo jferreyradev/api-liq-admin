@@ -41,7 +41,8 @@ export const useAdminStore = defineStore('admin', {
     rbacRoleMenus: [],
     rbacUsers: [],
     rbacLoading: false,
-    rbacError: null
+    rbacError: null,
+    rbacIsFallback: false
   }),
 
   getters: {
@@ -355,6 +356,7 @@ export const useAdminStore = defineStore('admin', {
         this.rbacMenus = Array.isArray(data.menus) ? data.menus : [];
         this.rbacRoleMenus = Array.isArray(data.roleMenus) ? data.roleMenus : [];
         this.rbacUsers = Array.isArray(data.users) ? data.users : [];
+        this.rbacIsFallback = Boolean(data.isFallback);
         return data;
       } catch (err) {
         this.rbacError = err.message || 'Error al obtener datos RBAC';
@@ -367,58 +369,106 @@ export const useAdminStore = defineStore('admin', {
 
     async saveRolePermissions(idRol, menuIds) {
       this.recordActivity();
-      const res = await api.saveRolePermissions(idRol, menuIds);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.saveRolePermissions(idRol, menuIds);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al guardar permisos del rol';
+        throw err;
+      }
     },
 
     async createRole(data) {
       this.recordActivity();
-      const res = await api.createRole(data);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.createRole(data);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al crear rol';
+        throw err;
+      }
     },
 
     async updateRole(id, data) {
       this.recordActivity();
-      const res = await api.updateRole(id, data);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.updateRole(id, data);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al actualizar rol';
+        throw err;
+      }
     },
 
     async deleteRole(id) {
       this.recordActivity();
-      const res = await api.deleteRole(id);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.deleteRole(id);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al eliminar rol';
+        throw err;
+      }
     },
 
     async createMenu(data) {
       this.recordActivity();
-      const res = await api.createMenu(data);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.createMenu(data);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al crear ruta de menú';
+        throw err;
+      }
     },
 
     async updateMenu(id, data) {
       this.recordActivity();
-      const res = await api.updateMenu(id, data);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.updateMenu(id, data);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al actualizar ruta de menú';
+        throw err;
+      }
     },
 
     async deleteMenu(id) {
       this.recordActivity();
-      const res = await api.deleteMenu(id);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.deleteMenu(id);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al eliminar ruta de menú';
+        throw err;
+      }
     },
 
     async updateUserRole(idUs, rol) {
       this.recordActivity();
-      const res = await api.updateUserRole(idUs, rol);
-      await this.fetchRbacData();
-      return res;
+      this.rbacError = null;
+      try {
+        const res = await api.updateUserRole(idUs, rol);
+        await this.fetchRbacData();
+        return res;
+      } catch (err) {
+        this.rbacError = err.message || 'Error al cambiar el rol del usuario';
+        throw err;
+      }
     }
   }
 });
