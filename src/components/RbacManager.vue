@@ -1088,11 +1088,11 @@ const knownRoutes = [
   { path: '/agentes', title: 'Padrón de Agentes' },
   { path: '/cargos', title: 'Cargos y Plantas' },
   { path: '/conceptos', title: 'Cargos y Conceptos a Liquidar' },
-  { path: '/hojas', title: 'Hojas de Novedades' },
+  { path: '/hojas', title: 'Novedades y Hojas (incluye Carga de Novedades)' },
   { path: '/operaciones', title: 'Operaciones y Procesos' },
   { path: '/acredit', title: 'Acreditación Bancaria' },
   { path: '/prevision', title: 'Previsión Social' },
-  { path: '/ipsst', title: 'Obra Social IPSST (Exportación y Carga Nov)' },
+  { path: '/ipsst', title: 'Gestión de IPSST' },
   { path: '/repo', title: 'Reportes y Estadísticas' },
   { path: '/validaciones', title: 'Validaciones y Auditoría' },
   { path: '/users', title: 'Administración de Usuarios' }
